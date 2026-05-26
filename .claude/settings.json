@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node -e \"const d=require\\('./sounding_data.json'\\); Object.entries\\(d\\).forEach\\(\\([k,v]\\) => console.log\\(JSON.stringify\\(k\\), v.category\\)\\)\")",
+      "Bash(node -e \"const d=require\\('./sounding_data.json'\\); d.tanks.forEach\\(t => console.log\\(JSON.stringify\\(t.tankName\\), JSON.stringify\\(t.category\\)\\)\\)\")",
+      "Bash(node -e \"const d=require\\('./sounding_data.json'\\); console.log\\(JSON.stringify\\(Object.keys\\(d\\)\\).slice\\(0,200\\)\\); const t=d.tanks; console.log\\(typeof t, Object.keys\\(t\\).slice\\(0,5\\)\\)\")",
+      "Bash(node -e \"const d=require\\('./sounding_data.json'\\); const t=d.tanks; Object.entries\\(t\\).forEach\\(\\([k,v]\\) => console.log\\(JSON.stringify\\(k\\), v.category\\)\\)\")",
+      "Bash(node -e \"const d=require\\('./sounding_data.json'\\); const t=d.tanks; Object.entries\\(t\\).filter\\(\\([k,v]\\)=>v.category==='Diesel Oil'\\).forEach\\(\\([k,v]\\) => console.log\\(JSON.stringify\\(k\\), JSON.stringify\\(v.tankName\\), v.maxCapacity\\)\\)\")"
+    ]
+  }
+}
