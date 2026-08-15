@@ -81,6 +81,7 @@ export default function HistoryPage() {
   const [fuelGrade, setFuelGrade] = useState('')
   const [events, setEvents]   = useState<HistoryEvent[]>([])
   const [loading, setLoading] = useState(false)
+  const [error, setError]     = useState('')
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
 
   // Use refs so the fetch function always reads current filter values
@@ -97,6 +98,7 @@ export default function HistoryPage() {
 
   async function fetchHistory() {
     setLoading(true)
+    setError('')
     try {
       const params = new URLSearchParams()
       if (fromRef.current)  params.set('from', fromRef.current)
@@ -105,7 +107,14 @@ export default function HistoryPage() {
       if (tankRef.current)  params.set('tank', tankRef.current)
       if (gradeRef.current) params.set('fuel_grade', gradeRef.current)
       const res = await fetch(`/api/history?${params}`)
-      if (res.ok) setEvents(await res.json())
+      if (res.ok) {
+        setEvents(await res.json())
+      } else {
+        const data = await res.json().catch(() => ({}))
+        setError(data.error ?? `Server error ${res.status}`)
+      }
+    } catch (e) {
+      setError(String(e))
     } finally {
       setLoading(false)
     }
@@ -181,6 +190,12 @@ export default function HistoryPage() {
           {loading ? 'Loading…' : 'Apply Filters'}
         </button>
       </div>
+
+      {error && (
+        <div className="bg-red-950/40 border border-red-700 rounded-lg px-4 py-3 text-red-400 text-sm">
+          {error}
+        </div>
+      )}
 
       {/* Events table */}
       <div className="rounded-lg border border-slate-700 overflow-x-auto">

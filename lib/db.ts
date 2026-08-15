@@ -199,7 +199,7 @@ export async function getHistory(filters: {
       FROM daily_logs dl
       LEFT JOIN tank_soundings ts ON ts.log_id = dl.id
       WHERE dl.date BETWEEN ${dateFrom} AND ${dateTo}
-        AND (${tank} IS NULL OR ts.tank_key = ${tank})
+        AND (${tank}::text IS NULL OR ts.tank_key = ${tank})
       ORDER BY dl.date DESC
     ` as Array<{
       id: number; date: string; port: string; trim_avg: number
@@ -223,8 +223,8 @@ export async function getHistory(filters: {
     const rows = await sql`
       SELECT * FROM bunker_in
       WHERE SUBSTR(date_commenced, 1, 10) BETWEEN ${dateFrom} AND ${dateTo}
-        AND (${tank}      IS NULL OR tank_key   = ${tank})
-        AND (${fuelGrade} IS NULL OR fuel_grade = ${fuelGrade})
+        AND (${tank}::text      IS NULL OR tank_key   = ${tank})
+        AND (${fuelGrade}::text IS NULL OR fuel_grade = ${fuelGrade})
       ORDER BY date_commenced DESC
     ` as BunkerInRecord[]
 
@@ -245,8 +245,8 @@ export async function getHistory(filters: {
     const rows = await sql`
       SELECT * FROM bunker_out
       WHERE SUBSTR(date_commenced, 1, 10) BETWEEN ${dateFrom} AND ${dateTo}
-        AND (${tank}      IS NULL OR tank_key   = ${tank})
-        AND (${fuelGrade} IS NULL OR fuel_grade = ${fuelGrade})
+        AND (${tank}::text      IS NULL OR tank_key   = ${tank})
+        AND (${fuelGrade}::text IS NULL OR fuel_grade = ${fuelGrade})
       ORDER BY date_commenced DESC
     ` as BunkerOutRecord[]
 
