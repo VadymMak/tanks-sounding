@@ -1,10 +1,33 @@
 import Database from 'better-sqlite3'
 import path from 'path'
+import fs from 'fs'
 import soundingJson from '../sounding_data.json'
 import { VESSEL } from './vessel'
 import { TANK_ORDER } from './sounding-data'
 
-const DB_PATH = path.join(process.cwd(), VESSEL.databaseFile)
+const SOURCE_PATH = path.join(process.cwd(), VESSEL.databaseFile)
+const TMP_PATH = path.join('/tmp', VESSEL.databaseFile)
+
+// On Vercel and similar read-only filesystems, copy the db to /tmp first.
+function resolveDbPath(): string {
+  try {
+    fs.accessSync(SOURCE_PATH, fs.constants.W_OK)
+    return SOURCE_PATH
+  } catch {
+    if (!fs.existsSync(TMP_PATH)) {
+      if (fs.existsSync(SOURCE_PATH)) {
+        fs.copyFileSync(SOURCE_PATH, TMP_PATH)
+        const walSrc = SOURCE_PATH + '-wal'
+        const shmSrc = SOURCE_PATH + '-shm'
+        if (fs.existsSync(walSrc)) fs.copyFileSync(walSrc, TMP_PATH + '-wal')
+        if (fs.existsSync(shmSrc)) fs.copyFileSync(shmSrc, TMP_PATH + '-shm')
+      }
+    }
+    return TMP_PATH
+  }
+}
+
+const DB_PATH = resolveDbPath()
 
 let _db: Database.Database | null = null
 
