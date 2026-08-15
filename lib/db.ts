@@ -441,6 +441,22 @@ export function getHistory(filters: {
 
 // ── Consumption ───────────────────────────────────────────────────────────────
 
+export function insertConsumptionEvents(
+  date: string,
+  entries: Array<{ tank_key: string; amount_mt: number }>,
+) {
+  const db = getDb()
+  const insert = db.prepare(
+    'INSERT INTO consumption_events (date, tank_key, amount_mt) VALUES (?, ?, ?)',
+  )
+  const tx = db.transaction(() => {
+    for (const e of entries) {
+      if (e.amount_mt > 0) insert.run(date, e.tank_key, e.amount_mt)
+    }
+  })
+  tx()
+}
+
 export function getConsumption(from: string, to: string, tankKeys?: string[]) {
   const db = getDb()
 
@@ -468,7 +484,15 @@ export function getConsumption(from: string, to: string, tankKeys?: string[]) {
     ).get(tank.tank_key, from, to) as { total: number }).total
 
     const robEnd = getLatestTankRob(tank.tank_key, to)
-    const netConsumption = robStart + bunkerIn - bunkerOut - robEnd
+
+    // If there are no sounding-based ROB values for this period, fall back to
+    // directly-recorded consumption events (entered via the Consumption page).
+    const hasSoundings = robStart > 0 || robEnd > 0
+    const netConsumption = hasSoundings
+      ? robStart + bunkerIn - bunkerOut - robEnd
+      : (db.prepare(
+          `SELECT COALESCE(SUM(amount_mt),0) as total FROM consumption_events WHERE tank_key=? AND date BETWEEN ? AND ?`
+        ).get(tank.tank_key, from, to) as { total: number }).total
 
     results.push({
       tank_key: tank.tank_key,

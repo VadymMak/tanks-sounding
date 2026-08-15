@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getConsumption, getDailyLog, upsertDailyLog, getLatestTankSounding } from '@/lib/db'
+import { getConsumption, getDailyLog, upsertDailyLog, getLatestTankSounding, insertConsumptionEvents } from '@/lib/db'
 import { getSounding, getAllTanks } from '@/lib/sounding-data'
 
 const ALL_TANKS = getAllTanks()
@@ -78,18 +78,24 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Save updated log (preserves existing draft data if any)
-    upsertDailyLog({
-      date,
-      fwd_draft: existingLog?.fwd_draft ?? 0,
-      aft_draft: existingLog?.aft_draft ?? 0,
-      trim_avg: trim,
-      port: existingLog?.port ?? '',
-      notes: existingLog?.notes ?? '',
-      soundings: Object.entries(currentSoundings).map(([tank_key, s]) => ({
-        tank_key, ...s,
-      })),
-    })
+    // Always record raw consumption events so the report can fall back to them
+    // when there is no sounding-based ROB data for the period.
+    insertConsumptionEvents(date, entries)
+
+    // Save updated log only when we have prior sounding data to deduct from.
+    if (Object.keys(currentSoundings).length > 0) {
+      upsertDailyLog({
+        date,
+        fwd_draft: existingLog?.fwd_draft ?? 0,
+        aft_draft: existingLog?.aft_draft ?? 0,
+        trim_avg: trim,
+        port: existingLog?.port ?? '',
+        notes: existingLog?.notes ?? '',
+        soundings: Object.entries(currentSoundings).map(([tank_key, s]) => ({
+          tank_key, ...s,
+        })),
+      })
+    }
 
     return NextResponse.json({ ok: true })
   } catch (err) {
