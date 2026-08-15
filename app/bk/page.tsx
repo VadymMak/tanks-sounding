@@ -3,15 +3,16 @@
 import { useState, useEffect, useCallback } from 'react'
 import { format } from 'date-fns'
 import { Input } from '@/components/ui/input'
-import { getVolume, getSounding, getAllTanks, CATEGORY_DENSITY } from '@/lib/sounding-data'
+import { getVolume, getSounding, getBunkerableTanks, CATEGORY_DENSITY } from '@/lib/sounding-data'
+import { VESSEL_NAME } from '@/lib/vessel'
 import { Lock, Eye, EyeOff, Save, CheckCircle2 } from 'lucide-react'
 
 // ── Config ────────────────────────────────────────────────────────────────────
 const PASSWORD = 'BRILLIANCE'
 const TODAY = format(new Date(), 'yyyy-MM-dd')
 
-const DO_TANKS = getAllTanks().filter(t => t.category === 'Diesel Oil')
-const DEFAULT_DENSITY = CATEGORY_DENSITY['Diesel Oil'] ?? 0.863
+const DO_TANKS = getBunkerableTanks()
+const DEFAULT_DENSITY = CATEGORY_DENSITY['Fuel Oil'] ?? 0.85
 
 const DO_GRID: Record<string, [number, number]> = {
   'SERVICE':  [1, 1],
@@ -134,7 +135,7 @@ export default function PrivatePage() {
     const density = parseFloat(draft[key].density) || DEFAULT_DENSITY
     const tank = DO_TANKS.find(t => t.key === key)!
     if (!isNaN(s) && s > 0) {
-      const vol = getVolume(key, s, trim)
+      const vol = getVolume(key, s)
       const mt = vol * density
       const pct = tank.maxCapacity > 0 ? (vol / tank.maxCapacity) * 100 : 0
       setDraft(p => ({ ...p, [key]: { ...p[key], sounding: val, mt: mt.toFixed(3), volume_m3: vol, pct_full: pct } }))
@@ -149,7 +150,7 @@ export default function PrivatePage() {
     const tank = DO_TANKS.find(t => t.key === key)!
     if (!isNaN(mt) && mt > 0 && density > 0) {
       const vol = mt / density
-      const snd = getSounding(key, vol, trim)
+      const snd = getSounding(key, vol)
       const pct = tank.maxCapacity > 0 ? (vol / tank.maxCapacity) * 100 : 0
       setDraft(p => ({ ...p, [key]: { ...p[key], mt: val, sounding: snd.toFixed(3), volume_m3: vol, pct_full: pct } }))
     } else {
@@ -165,7 +166,7 @@ export default function PrivatePage() {
       const density = parseFloat(val) || DEFAULT_DENSITY
       const tank = DO_TANKS.find(t => t.key === key)!
       if (!isNaN(s) && s > 0) {
-        const vol = getVolume(key, s, trim)
+        const vol = getVolume(key, s)
         const mt = vol * density
         const pct = tank.maxCapacity > 0 ? (vol / tank.maxCapacity) * 100 : 0
         return { ...p, [key]: { ...entry, mt: mt.toFixed(3), volume_m3: vol, pct_full: pct } }
@@ -253,7 +254,7 @@ export default function PrivatePage() {
       <div className="bg-amber-950 border border-amber-800 rounded-lg px-5 py-4 flex items-center justify-between">
         <div>
           <h1 className="text-amber-300 text-xl font-bold tracking-wide">Private Log — Actual Fuel Board</h1>
-          <p className="text-amber-700 text-sm mt-0.5">HERNIT BRILLIANCE · CE calculation · Not included in official reports</p>
+          <p className="text-amber-700 text-sm mt-0.5">{VESSEL_NAME} · CE calculation · Not included in official reports</p>
         </div>
         <Lock size={18} className="text-amber-700" />
       </div>

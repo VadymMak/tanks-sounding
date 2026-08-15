@@ -5,30 +5,19 @@ import { format } from 'date-fns'
 import { Input } from '@/components/ui/input'
 import DualResult from '@/components/DualResult'
 import BunkerHistoryLog, { BunkerHistoryItem } from '@/components/BunkerHistoryLog'
-import { getSounding, getAllTanks } from '@/lib/sounding-data'
+import { getSounding, getBunkerableTanks, DEFAULT_BUNKER_DENSITY } from '@/lib/sounding-data'
+import { VESSEL_NAME, FUEL_GRADES, FILL_CAP_PCT, WARN_PCT, mtToUsGal } from '@/lib/vessel'
 import { AlertTriangle, ArrowRight, CheckCircle2, Shuffle, Info, RotateCcw } from 'lucide-react'
 
-const TODAY_DT = format(new Date(), "yyyy-MM-dd'T'HH:mm")
-const ALL_TANKS = getAllTanks()
-const DO_TANK_ORDER = [
-  '1 Port', '1 Stbd', '2 PORT', '2 STBD',
-  '3 PORT', '3 CENTER', '3 STBD',
-  'Overflow', 'SERVICE', 'SETTLING', 'DRAIN',
-]
-const DO_TANKS = ALL_TANKS
-  .filter(t => t.category === 'Diesel Oil')
-  .sort((a, b) => {
-    const ai = DO_TANK_ORDER.indexOf(a.key)
-    const bi = DO_TANK_ORDER.indexOf(b.key)
-    return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi)
-  })
-const FUEL_GRADES = ['VLSFO', 'MGO', 'HFO', 'LSMGO']
-const TRIM = 0
-
-function mtToUsgal(mt: number, density: number) {
-  if (!density || !mt) return 0
-  return (mt * 1000 / density) * 0.264172
+/** Local "now" for datetime-local inputs. Computed on the client only —
+ *  deriving it during render makes the server and client markup disagree. */
+function nowLocal() {
+  return format(new Date(), "yyyy-MM-dd'T'HH:mm")
 }
+// Tank order is the vessel's fixed display order, from sounding_data.json.
+const DO_TANKS = getBunkerableTanks()
+const ALL_TANKS = DO_TANKS
+const CAP_FRACTION = FILL_CAP_PCT / 100
 
 // Equal-distribution with per-tank cap.
 // Each pass: divide remaining equally across uncapped tanks.
@@ -72,8 +61,9 @@ interface Allocation { checked: boolean; qty: string; manual?: boolean }
 export default function BunkerInPage() {
   const [form, setForm] = useState({
     supplier: '', barge_name: '', bdn_number: '', port_location: '',
-    date_commenced: TODAY_DT, date_completed: TODAY_DT,
-    surveyor: '', fuel_grade: 'VLSFO', density: '0.991', temp_c: '', viscosity: '',
+    date_commenced: '', date_completed: '',
+    surveyor: '', fuel_grade: FUEL_GRADES[0], density: String(DEFAULT_BUNKER_DENSITY),
+    temp_c: '', viscosity: '',
     quantity_mt: '', remarks: '',
   })
   const [allocations, setAllocations] = useState<Record<string, Allocation>>(() =>
@@ -85,7 +75,12 @@ export default function BunkerInPage() {
   const [saving, setSaving] = useState(false)
   const [records, setRecords] = useState<BunkerHistoryItem[]>([])
 
-  useEffect(() => { loadRecords(); fetchTankRobs() }, [])
+  useEffect(() => {
+    loadRecords()
+    fetchTankRobs()
+    const now = nowLocal()
+    setForm(p => ({ ...p, date_commenced: now, date_completed: now }))
+  }, [])
 
   async function fetchTankRobs() {
     const today = format(new Date(), 'yyyy-MM-dd')
@@ -119,7 +114,7 @@ export default function BunkerInPage() {
   // Derived constants available to all handlers
   const bdnQty     = parseFloat(form.quantity_mt) || 0
   const density    = parseFloat(form.density) || 0
-  const totalUsGal = bdnQty > 0 && density > 0 ? mtToUsgal(bdnQty, density) : null
+  const totalUsGal = bdnQty > 0 && density > 0 ? mtToUsGal(bdnQty, density) : null
 
   // ── Core: equal-distribute BDN across given keys at 90% cap ─────────────────
   function runEqualDistribute(checkedKeys: string[]): Record<string, number> {
@@ -127,7 +122,7 @@ export default function BunkerInPage() {
     const cap90 = (key: string) => {
       const tank = DO_TANKS.find(t => t.key === key)!
       const vol = tankRobs[key]?.volume_m3 ?? 0
-      return Math.max(0, tank.maxCapacity * 0.9 - vol) * density
+      return Math.max(0, tank.maxCapacity * CAP_FRACTION - vol) * density
     }
     return iterativeDistribute(checkedKeys, bdnQty, cap90)
   }
@@ -150,7 +145,7 @@ export default function BunkerInPage() {
     const cap90 = (key: string) => {
       const tank = DO_TANKS.find(t => t.key === key)!
       const vol = tankRobs[key]?.volume_m3 ?? 0
-      return Math.max(0, tank.maxCapacity * 0.9 - vol) * density
+      return Math.max(0, tank.maxCapacity * CAP_FRACTION - vol) * density
     }
     const result = iterativeDistribute(nonManualKeys, rem, cap90)
     for (const key of nonManualKeys) {
@@ -269,12 +264,12 @@ export default function BunkerInPage() {
 
       const volAfter   = volBefore + allocVolM3
       const robAfter   = robBefore + allocQty
-      const soundAfter = allocQty > 0 ? getSounding(tank.key, volAfter, TRIM) : soundBefore
+      const soundAfter = allocQty > 0 ? getSounding(tank.key, volAfter) : soundBefore
       const pctAfter   = tank.maxCapacity > 0 ? (volAfter / tank.maxCapacity) * 100 : 0
       const exceeds    = volAfter > tank.maxCapacity + 0.0001
       const exceedsMt  = exceeds ? (volAfter - tank.maxCapacity) * density : 0
-      const highFill   = !exceeds && pctAfter > 95   // amber: 95–100%
-      const cappedAt90 = !exceeds && pctAfter >= 89 && pctAfter <= 91
+      const highFill   = !exceeds && pctAfter > WARN_PCT   // amber: WARN_PCT–100%
+      const cappedAt90 = !exceeds && pctAfter >= FILL_CAP_PCT - 1 && pctAfter <= FILL_CAP_PCT + 1
 
       return {
         key: tank.key, name: tank.tankName, maxCapacity: tank.maxCapacity,
@@ -293,7 +288,6 @@ export default function BunkerInPage() {
   const anyExceeds     = tankCalcs.some(t => t.exceeds && allocations[t.key].checked)
   const checkedCount   = DO_TANKS.filter(t => allocations[t.key].checked).length
   const fullyAllocated = bdnQty > 0 && !overAllocated && !underAllocated
-  const hasManual      = DO_TANKS.some(t => allocations[t.key].manual)
 
   // Tanks auto-set to 0 because BDN was already fully covered by manual entries
   const zeroAutoFilled = tankCalcs.filter(t =>
@@ -324,7 +318,7 @@ export default function BunkerInPage() {
             viscosity:         parseFloat(form.viscosity) || null,
             tank_key:          t.key,
             quantity_mt:       t.allocQty,
-            quantity_usgal:    mtToUsgal(t.allocQty, density),
+            quantity_usgal:    mtToUsGal(t.allocQty, density),
             sounding_before_m: t.soundBefore,
             sounding_after_m:  t.soundAfter,
             rob_before_mt:     t.robBefore,
@@ -371,7 +365,7 @@ export default function BunkerInPage() {
       {/* Header */}
       <div className="bg-emerald-950 border border-emerald-800 rounded-lg px-5 py-4">
         <h1 className="text-emerald-300 text-xl font-bold tracking-wide">Bunker IN — Receiving</h1>
-        <p className="text-emerald-600 text-sm mt-0.5">HERNIT BRILLIANCE · Record fuel received on board</p>
+        <p className="text-emerald-600 text-sm mt-0.5">{VESSEL_NAME} · Record fuel received on board</p>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
@@ -608,7 +602,7 @@ export default function BunkerInPage() {
                   <span className="text-emerald-300 font-medium">
                     {cappedTanks.map(t => t.name).join(' & ')}
                   </span>
-                  {cappedTanks.length === 1 ? ' is' : ' are'} at 90% — add more tanks to distribute more evenly:
+                  {cappedTanks.length === 1 ? ' is' : ' are'} at {FILL_CAP_PCT}% — add more tanks to distribute more evenly:
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {suggestedTanks.map(t => (
@@ -761,7 +755,7 @@ export default function BunkerInPage() {
           <h3 className="text-sm text-slate-400 font-semibold mb-3 uppercase tracking-wide">Report Preview</h3>
           <div className="flex flex-col gap-1.5 text-xs">
             {[
-              ['Vessel',           'HERNIT BRILLIANCE'],
+              ['Vessel',           VESSEL_NAME],
               ['Date Commenced',   form.date_commenced],
               ['Date Completed',   form.date_completed],
               ['Supplier',         form.supplier      || '—'],

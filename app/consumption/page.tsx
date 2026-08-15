@@ -1,13 +1,13 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { format, subDays } from 'date-fns'
 import { Input } from '@/components/ui/input'
 import { getAllTanks } from '@/lib/sounding-data'
 import { CheckCircle2 } from 'lucide-react'
 
-const TODAY = format(new Date(), 'yyyy-MM-dd')
-const ALL_TANKS = getAllTanks().filter(t => t.category === 'Diesel Oil')
+function today() { return format(new Date(), 'yyyy-MM-dd') }
+const ALL_TANKS = getAllTanks()
 
 interface ConsumptionRow {
   tank_key: string
@@ -22,7 +22,7 @@ interface ConsumptionRow {
 
 export default function ConsumptionPage() {
   // ── Record section ──────────────────────────────────────────────────────────
-  const [recordDate, setRecordDate] = useState(TODAY)
+  const [recordDate, setRecordDate] = useState('')
   const [consumed, setConsumed] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -57,8 +57,15 @@ export default function ConsumptionPage() {
   }
 
   // ── Report section ──────────────────────────────────────────────────────────
-  const [from, setFrom] = useState(format(subDays(new Date(), 7), 'yyyy-MM-dd'))
-  const [to, setTo]     = useState(TODAY)
+  const [from, setFrom] = useState('')
+  const [to, setTo]     = useState('')
+
+  // Dates are filled in after mount so server and client markup agree.
+  useEffect(() => {
+    setRecordDate(today())
+    setFrom(format(subDays(new Date(), 7), 'yyyy-MM-dd'))
+    setTo(today())
+  }, [])
   const [selectedTanks, setSelectedTanks] = useState<string[]>([])
   const [rows, setRows]     = useState<ConsumptionRow[]>([])
   const [loading, setLoading] = useState(false)
@@ -93,7 +100,7 @@ export default function ConsumptionPage() {
     { rob_start: 0, bunker_in: 0, bunker_out: 0, rob_end: 0, net_consumption: 0 }
   )
 
-  const doRows = rows.filter(r => r.category === 'Diesel Oil')
+  const doRows = rows
   const doTotal = doRows.reduce((s, r) => s + r.net_consumption, 0)
 
   function fmt(v: number) { return v.toFixed(3) }

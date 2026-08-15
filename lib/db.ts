@@ -1,8 +1,10 @@
 import Database from 'better-sqlite3'
 import path from 'path'
 import soundingJson from '../sounding_data.json'
+import { VESSEL } from './vessel'
+import { TANK_ORDER } from './sounding-data'
 
-const DB_PATH = path.join(process.cwd(), 'hernit.db')
+const DB_PATH = path.join(process.cwd(), VESSEL.databaseFile)
 
 let _db: Database.Database | null = null
 
@@ -123,20 +125,43 @@ function initSchema(db: Database.Database) {
       created_at TEXT DEFAULT (datetime('now'))
     );
   `)
-  seedTankConfig(db)
+  syncTankConfig(db)
 }
 
-function seedTankConfig(db: Database.Database) {
-  const count = (db.prepare('SELECT COUNT(*) as c FROM tank_config').get() as { c: number }).c
-  if (count > 0) return
+/**
+ * Mirror tank_config onto whatever is currently in sounding_data.json.
+ *
+ * The old implementation seeded once and then early-returned forever, so
+ * swapping in another vessel's sounding data left the previous vessel's tanks
+ * sitting in the table. This re-syncs every start: tanks in the data are
+ * inserted or updated, tanks no longer in the data are removed.
+ */
+function syncTankConfig(db: Database.Database) {
+  const tanks = (soundingJson as {
+    tanks: Record<string, { tankName: string; category: string; maxCapacity: number }>
+  }).tanks
 
-  const tanks = (soundingJson as { tanks: Record<string, { tankName: string; category: string; maxCapacity: number }> }).tanks
-  const insert = db.prepare(
-    'INSERT OR IGNORE INTO tank_config (tank_key, tank_name, category, max_capacity_m3) VALUES (?, ?, ?, ?)'
-  )
-  for (const [key, tank] of Object.entries(tanks)) {
-    insert.run(key, tank.tankName, tank.category, tank.maxCapacity)
-  }
+  const upsert = db.prepare(`
+    INSERT INTO tank_config (tank_key, tank_name, category, max_capacity_m3)
+    VALUES (?, ?, ?, ?)
+    ON CONFLICT(tank_key) DO UPDATE SET
+      tank_name = excluded.tank_name,
+      category = excluded.category,
+      max_capacity_m3 = excluded.max_capacity_m3
+  `)
+  const remove = db.prepare('DELETE FROM tank_config WHERE tank_key = ?')
+
+  const sync = db.transaction(() => {
+    const wanted = new Set(Object.keys(tanks))
+    for (const [key, tank] of Object.entries(tanks)) {
+      upsert.run(key, tank.tankName, tank.category, tank.maxCapacity)
+    }
+    const existing = db.prepare('SELECT tank_key FROM tank_config').all() as { tank_key: string }[]
+    for (const row of existing) {
+      if (!wanted.has(row.tank_key)) remove.run(row.tank_key)
+    }
+  })
+  sync()
 }
 
 // ── Daily logs ──────────────────────────────────────────────────────────────
@@ -396,7 +421,13 @@ export function getHistory(filters: {
 export function getConsumption(from: string, to: string, tankKeys?: string[]) {
   const db = getDb()
 
-  const allTanks = (db.prepare('SELECT tank_key, tank_name, category FROM tank_config').all() as TankConfig[])
+  const rows = db.prepare('SELECT tank_key, tank_name, category FROM tank_config').all() as TankConfig[]
+  const byKey = new Map(rows.map(t => [t.tank_key, t]))
+
+  // Always report in the vessel's fixed tank display order.
+  const allTanks = TANK_ORDER
+    .map(key => byKey.get(key))
+    .filter((t): t is TankConfig => !!t)
     .filter(t => !tankKeys || tankKeys.includes(t.tank_key))
 
   const results = []
@@ -432,7 +463,11 @@ export function getConsumption(from: string, to: string, tankKeys?: string[]) {
 
 export function getTankConfig() {
   const db = getDb()
-  return db.prepare('SELECT * FROM tank_config').all() as TankConfig[]
+  const rows = db.prepare('SELECT * FROM tank_config').all() as TankConfig[]
+  const byKey = new Map(rows.map(t => [t.tank_key, t]))
+  return TANK_ORDER
+    .map(key => byKey.get(key))
+    .filter((t): t is TankConfig => !!t)
 }
 
 // ── Types ─────────────────────────────────────────────────────────────────────

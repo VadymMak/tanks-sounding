@@ -1,0 +1,21 @@
+{
+  "vesselName": "Hull No. SK47",
+  "vesselType": "59m Anchor Handling / Offshore Support Vessel",
+  "hullNo": "SK47",
+  "imo": "",
+  "bunkerCategories": [
+    "Fuel Oil"
+  ],
+  "soundingDataFile": "sounding_data.json",
+  "databaseFile": "hernit.db",
+  "fuelGrades": [
+    "MGO",
+    "LSMGO",
+    "VLSFO",
+    "HFO"
+  ],
+  "fillCapPct": 90,
+  "warnPct": 95,
+  "errorPct": 100,
+  "usGallonsPerLitre": 0.264172
+}

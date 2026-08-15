@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
       const newWeight = Math.max(0, cur.weight_mt - entry.amount_mt)
       const density = cur.density || 0.863
       const newVolume = density > 0 ? newWeight / density : 0
-      const newSounding = getSounding(entry.tank_key, newVolume, trim)
+      const newSounding = getSounding(entry.tank_key, newVolume)
       const tank = ALL_TANKS.find(t => t.key === entry.tank_key)
       const pct = tank && tank.maxCapacity > 0 ? (newVolume / tank.maxCapacity) * 100 : 0
 

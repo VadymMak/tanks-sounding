@@ -6,34 +6,37 @@ import { Input } from '@/components/ui/input'
 import DualResult from '@/components/DualResult'
 import TankPreview from '@/components/TankPreview'
 import BunkerHistoryLog, { BunkerHistoryItem } from '@/components/BunkerHistoryLog'
-import { getSounding, getAllTanks } from '@/lib/sounding-data'
+import { getSounding, getAllTanks, getBunkerableTanks, DEFAULT_BUNKER_DENSITY } from '@/lib/sounding-data'
+import { VESSEL_NAME, FUEL_GRADES, mtToUsGal } from '@/lib/vessel'
 import { AlertTriangle } from 'lucide-react'
 
-const TODAY_DT = format(new Date(), "yyyy-MM-dd'T'HH:mm")
+function nowLocal() {
+  return format(new Date(), "yyyy-MM-dd'T'HH:mm")
+}
 const ALL_TANKS = getAllTanks()
-const FUEL_GRADES = ['VLSFO', 'MGO', 'HFO', 'LSMGO']
+const DELIVERABLE_TANKS = getBunkerableTanks()
 const INSTALL_TYPES = ['Vessel STS', 'Shore tank', 'Barge', 'Platform', 'Own vessel transfer']
 const PURPOSES = ['STS transfer', 'Shore delivery', 'Emergency supply', 'Return to supplier', 'Internal transfer']
-
-function mtToUsgal(mt: number, density: number) {
-  if (!density || !mt) return 0
-  return (mt * 1000 / density) * 0.264172
-}
 
 interface TankRob { weight_mt: number; sounding_m: number; volume_m3: number }
 
 export default function BunkerOutPage() {
   const [form, setForm] = useState({
     receiving_installation: '', installation_type: INSTALL_TYPES[0],
-    port_location: '', delivery_note: '', date_commenced: TODAY_DT, date_completed: TODAY_DT,
-    authorised_by: '', fuel_grade: 'VLSFO', density: '0.991',
+    port_location: '', delivery_note: '', date_commenced: '', date_completed: '',
+    authorised_by: '', fuel_grade: FUEL_GRADES[0], density: String(DEFAULT_BUNKER_DENSITY),
     quantity_mt: '', tank_key: '', purpose: PURPOSES[0], remarks: '',
   })
   const [tankRobs, setTankRobs] = useState<Record<string, TankRob>>({})
   const [saving, setSaving] = useState(false)
   const [records, setRecords] = useState<BunkerHistoryItem[]>([])
 
-  useEffect(() => { loadRecords(); fetchTankRobs() }, [])
+  useEffect(() => {
+    loadRecords()
+    fetchTankRobs()
+    const now = nowLocal()
+    setForm(p => ({ ...p, date_commenced: now, date_completed: now }))
+  }, [])
 
   async function fetchTankRobs() {
     const today = format(new Date(), 'yyyy-MM-dd')
@@ -66,9 +69,8 @@ export default function BunkerOutPage() {
 
   const qty = parseFloat(form.quantity_mt) || 0
   const density = parseFloat(form.density) || 0
-  const usGal = qty > 0 && density > 0 ? mtToUsgal(qty, density) : null
+  const usGal = qty > 0 && density > 0 ? mtToUsGal(qty, density) : null
   const mt = qty > 0 ? qty : null
-  const trim = 0
 
   const currentRob = form.tank_key ? tankRobs[form.tank_key] : null
   const currentTank = ALL_TANKS.find(t => t.key === form.tank_key)
@@ -86,7 +88,7 @@ export default function BunkerOutPage() {
     insufficient = qty > robBefore
     const newWt = Math.max(0, robBefore - qty)
     volAfter = density > 0 ? newWt / density : 0
-    soundAfter = getSounding(form.tank_key, volAfter, trim)
+    soundAfter = getSounding(form.tank_key, volAfter)
     robAfter = newWt
   }
 
@@ -127,7 +129,7 @@ export default function BunkerOutPage() {
       {/* Header */}
       <div className="bg-red-950 border border-red-800 rounded-lg px-5 py-4">
         <h1 className="text-red-300 text-xl font-bold tracking-wide">Bunker OUT — Delivering</h1>
-        <p className="text-red-600 text-sm mt-0.5">HERNIT BRILLIANCE · Record fuel delivered / transferred</p>
+        <p className="text-red-600 text-sm mt-0.5">{VESSEL_NAME} · Record fuel delivered / transferred</p>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
@@ -222,7 +224,7 @@ export default function BunkerOutPage() {
                 <select value={form.tank_key} onChange={e => set('tank_key', e.target.value)}
                   className="mt-1 w-full h-10 bg-slate-700 border border-slate-600 text-white rounded-md px-3 text-sm">
                   <option value="">— Select tank —</option>
-                  {ALL_TANKS.filter(t => t.category === 'Diesel Oil').map(t => (
+                  {DELIVERABLE_TANKS.map(t => (
                     <option key={t.key} value={t.key}>
                       {t.tankName} (ROB: {tankRobs[t.key]?.weight_mt?.toFixed(1) ?? '?'} MT)
                     </option>
@@ -267,7 +269,7 @@ export default function BunkerOutPage() {
           <h3 className="text-sm text-slate-400 font-semibold mb-3 uppercase tracking-wide">Report Preview</h3>
           <div className="flex flex-col gap-2 text-xs">
             {[
-              ['Vessel', 'HERNIT BRILLIANCE'],
+              ['Vessel', VESSEL_NAME],
               ['Date Commenced', form.date_commenced],
               ['Date Completed', form.date_completed],
               ['Receiving Installation', form.receiving_installation],

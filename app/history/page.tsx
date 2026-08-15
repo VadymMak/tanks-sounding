@@ -74,8 +74,8 @@ function buildDisplayRows(events: HistoryEvent[]): DisplayRow[] {
 }
 
 export default function HistoryPage() {
-  const [from, setFrom] = useState(format(subDays(new Date(), 30), 'yyyy-MM-dd'))
-  const [to, setTo]     = useState(format(new Date(), 'yyyy-MM-dd'))
+  const [from, setFrom] = useState('')
+  const [to, setTo]     = useState('')
   const [type, setType] = useState('')
   const [tank, setTank] = useState('')
   const [fuelGrade, setFuelGrade] = useState('')
@@ -110,6 +110,12 @@ export default function HistoryPage() {
       setLoading(false)
     }
   }
+
+  // Filled after mount so server and client markup agree.
+  useEffect(() => {
+    setFrom(format(subDays(new Date(), 30), 'yyyy-MM-dd'))
+    setTo(format(new Date(), 'yyyy-MM-dd'))
+  }, [])
 
   useEffect(() => { fetchHistory() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -338,7 +344,6 @@ export default function HistoryPage() {
 
               // Remaining rows (consumption)
               const e = (row as OtherRow).event
-              const d = e.details
               const detailText = e.type === 'consumption' ? e.tank_key : ''
 
               return (

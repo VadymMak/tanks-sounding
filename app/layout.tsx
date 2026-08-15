@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
 import './globals.css'
 import NavBar from '@/components/NavBar'
+import { VESSEL } from '@/lib/vessel'
 
 export const metadata: Metadata = {
-  title: 'HERNIT BRILLIANCE — Vessel Management',
+  title: `${VESSEL.vesselName} — Vessel Management`,
   description: 'Local vessel sounding and bunker management',
 }
 

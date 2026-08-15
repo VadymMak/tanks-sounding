@@ -10,6 +10,7 @@ export interface TankCardData {
   tankName: string
   category: string
   maxCapacity: number
+  maxSounding: number
   sounding_m: number
   density: number
   volume_m3: number
@@ -20,19 +21,18 @@ export interface TankCardData {
 
 interface Props {
   data: TankCardData
-  trim: number
   onChange: (tankKey: string, sounding: number, density: number) => void
   onDeduct: (tankKey: string, amountMt: number) => void
 }
 
 const CAT_COLORS: Record<string, string> = {
-  'Diesel Oil': 'bg-amber-500',
+  'Fuel Oil': 'bg-amber-500',
   'Lub. Oil': 'bg-blue-500',
   'Bilge/Sludge': 'bg-slate-500',
 }
 
 const CAT_BAR: Record<string, string> = {
-  'Diesel Oil': 'bg-amber-400',
+  'Fuel Oil': 'bg-amber-400',
   'Lub. Oil': 'bg-blue-400',
   'Bilge/Sludge': 'bg-slate-400',
 }
@@ -78,7 +78,8 @@ export default function TankCard({ data, onChange, onDeduct }: Props) {
   const barColor = CAT_BAR[data.category] ?? 'bg-slate-400'
 
   return (
-    <div className="bg-slate-800 border border-slate-700 rounded-lg p-3 flex flex-col gap-2">
+    <div data-tank={data.tankKey}
+      className="bg-slate-800 border border-slate-700 rounded-lg p-3 flex flex-col gap-2">
       {/* Header */}
       <div className="flex items-start justify-between gap-1">
         <div>
@@ -101,7 +102,9 @@ export default function TankCard({ data, onChange, onDeduct }: Props) {
       {/* Inputs */}
       <div className="grid grid-cols-2 gap-1.5">
         <div>
-          <label className="text-[10px] text-slate-400">Sounding (m)</label>
+          <label className="text-[10px] text-slate-400">
+            Sounding (m){data.maxSounding ? <span className="text-slate-600"> / {data.maxSounding.toFixed(2)}</span> : null}
+          </label>
           <Input
             value={soundingInput}
             onChange={e => setSoundingInput(e.target.value)}
