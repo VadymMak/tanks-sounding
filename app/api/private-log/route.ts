@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
   const date = req.nextUrl.searchParams.get('date')
   if (!date) return NextResponse.json({ error: 'date required' }, { status: 400 })
   try {
-    return NextResponse.json(getPrivateLog(date) ?? null)
+    return NextResponse.json(await getPrivateLog(date) ?? null)
   } catch (err) {
     return NextResponse.json({ error: String(err) }, { status: 500 })
   }
@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
   if (!auth(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   try {
     const body = await req.json()
-    upsertPrivateLog(body)
+    await upsertPrivateLog(body)
     return NextResponse.json({ ok: true })
   } catch (err) {
     return NextResponse.json({ error: String(err) }, { status: 500 })

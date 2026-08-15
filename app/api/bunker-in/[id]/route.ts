@@ -7,9 +7,9 @@ export async function DELETE(
 ) {
   try {
     const id = parseInt(params.id)
-    const record = getBunkerInById(id)
+    const record = await getBunkerInById(id)
     if (!record) return NextResponse.json({ error: 'not found' }, { status: 404 })
-    deleteBunkerIn(id)
+    await deleteBunkerIn(id)
     return NextResponse.json({ ok: true })
   } catch (err) {
     return NextResponse.json({ error: String(err) }, { status: 500 })
