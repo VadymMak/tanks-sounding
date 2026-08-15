@@ -60,3 +60,28 @@
     @apply bg-background text-foreground;
   }
 }
+
+@media print {
+  /* Hide navigation bar and its spacer div */
+  nav,
+  nav + div {
+    display: none !important;
+  }
+
+  /* Hide tab strip */
+  [data-slot="tabs-list"] {
+    display: none !important;
+  }
+
+  /* Black-on-white base — the app is dark-themed */
+  html,
+  body {
+    background-color: white !important;
+    color: black !important;
+  }
+
+  /* Inactive tab panels are hidden by base-ui; keep that behaviour */
+  [data-slot="tabs-content"][hidden] {
+    display: none !important;
+  }
+}
